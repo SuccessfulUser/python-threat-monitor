@@ -1,0 +1,126 @@
+{
+  "date": "2026-12-20 16:56:51",
+  "events_in_log": 369,
+  "checked_in_vt": 7,
+  "threats_count": 5,
+  "blocked": 4,
+  "threats": [
+    {
+      "ip": "103.75.201.4",
+      "type": "внешняя атака",
+      "alerts": 4,
+      "severity": 3,
+      "vt_malicious": 14,
+      "reason": "4 алертов IDS: ET POLICY RDP connection attempt from external network; VirusTotal: 14 детектов",
+      "action": "block"
+    },
+    {
+      "ip": "185.220.101.45",
+      "type": "внешняя атака",
+      "alerts": 28,
+      "severity": 1,
+      "vt_malicious": 14,
+      "reason": "28 алертов IDS: ET SCAN Potential SSH Scan, ET SCAN Nmap Scripting Engine User-Agent Detected; критичность 1 (высокая); много алертов; VirusTotal: 14 детектов",
+      "action": "block"
+    },
+    {
+      "ip": "194.26.29.113",
+      "type": "внешняя атака",
+      "alerts": 18,
+      "severity": 2,
+      "vt_malicious": 8,
+      "reason": "18 алертов IDS: ET SCAN Suspicious inbound to mySQL port 3306; много алертов; VirusTotal: 8 детектов",
+      "action": "block"
+    },
+    {
+      "ip": "45.155.205.233",
+      "type": "внешняя атака",
+      "alerts": 15,
+      "severity": 1,
+      "vt_malicious": 16,
+      "reason": "15 алертов IDS: ET EXPLOIT Apache log4j RCE Attempt (CVE-2021-44228); критичность 1 (высокая); много алертов; VirusTotal: 16 детектов",
+      "action": "block"
+    },
+    {
+      "ip": "192.168.1.42",
+      "type": "подозрительный DNS",
+      "alerts": 0,
+      "severity": null,
+      "vt_malicious": null,
+      "reason": "152 запросов, 145 разных доменов",
+      "action": "alert"
+    }
+  ],
+  "virustotal": {
+    "1.1.1.1": {
+      "malicious": 0,
+      "suspicious": 0,
+      "engines": 92,
+      "reputation": 120,
+      "country": "?",
+      "as_owner": "Cloudflare, Inc.",
+      "source": "api",
+      "checked": "2026-12-20 16:55"
+    },
+    "103.75.201.4": {
+      "malicious": 14,
+      "suspicious": 0,
+      "engines": 92,
+      "reputation": 0,
+      "country": "?",
+      "as_owner": "",
+      "source": "api",
+      "checked": "2026-12-20 16:55"
+    },
+    "140.82.121.4": {
+      "malicious": 2,
+      "suspicious": 0,
+      "engines": 92,
+      "reputation": 0,
+      "country": "DE",
+      "as_owner": "GitHub, Inc.",
+      "source": "api",
+      "checked": "2026-12-20 16:55"
+    },
+    "185.220.101.45": {
+      "malicious": 14,
+      "suspicious": 3,
+      "engines": 92,
+      "reputation": 16,
+      "country": "DE",
+      "as_owner": "Stiftung Erneuerbare Freiheit",
+      "source": "api",
+      "checked": "2026-12-20 16:55"
+    },
+    "194.26.29.113": {
+      "malicious": 8,
+      "suspicious": 1,
+      "engines": 92,
+      "reputation": -2,
+      "country": "RU",
+      "as_owner": "",
+      "source": "api",
+      "checked": "2026-12-20 16:56"
+    },
+    "45.155.205.233": {
+      "malicious": 16,
+      "suspicious": 0,
+      "engines": 92,
+      "reputation": -39,
+      "country": "RU",
+      "as_owner": "Cloud.ru",
+      "source": "api",
+      "checked": "2026-12-20 16:56"
+    },
+    "8.8.8.8": {
+      "malicious": 0,
+      "suspicious": 0,
+      "engines": 92,
+      "reputation": 567,
+      "country": "US",
+      "as_owner": "Google LLC",
+      "source": "api",
+      "checked": "2026-12-20 16:56"
+    }
+  }
+}

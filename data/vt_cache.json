@@ -1,0 +1,107 @@
+{
+  "1.1.1.1": {
+    "saved": "2026-12-20 16:55",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 0,
+        "suspicious": 0,
+        "undetected": 34,
+        "harmless": 58,
+        "timeout": 0
+      },
+      "reputation": 120,
+      "country": null,
+      "as_owner": "Cloudflare, Inc."
+    }
+  },
+  "103.75.201.4": {
+    "saved": "2026-12-20 16:55",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 14,
+        "suspicious": 0,
+        "undetected": 32,
+        "harmless": 46,
+        "timeout": 0
+      },
+      "reputation": 0,
+      "country": null,
+      "as_owner": null
+    }
+  },
+  "140.82.121.4": {
+    "saved": "2026-12-20 16:55",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 2,
+        "suspicious": 0,
+        "undetected": 35,
+        "harmless": 55,
+        "timeout": 0
+      },
+      "reputation": 0,
+      "country": "DE",
+      "as_owner": "GitHub, Inc."
+    }
+  },
+  "185.220.101.45": {
+    "saved": "2026-12-20 16:55",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 14,
+        "suspicious": 3,
+        "undetected": 29,
+        "harmless": 46,
+        "timeout": 0
+      },
+      "reputation": 16,
+      "country": "DE",
+      "as_owner": "Stiftung Erneuerbare Freiheit"
+    }
+  },
+  "194.26.29.113": {
+    "saved": "2026-12-20 16:56",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 8,
+        "suspicious": 1,
+        "undetected": 34,
+        "harmless": 49,
+        "timeout": 0
+      },
+      "reputation": -2,
+      "country": "RU",
+      "as_owner": null
+    }
+  },
+  "45.155.205.233": {
+    "saved": "2026-12-20 16:56",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 16,
+        "suspicious": 0,
+        "undetected": 33,
+        "harmless": 43,
+        "timeout": 0
+      },
+      "reputation": -39,
+      "country": "RU",
+      "as_owner": "Cloud.ru"
+    }
+  },
+  "8.8.8.8": {
+    "saved": "2026-12-20 16:56",
+    "attributes": {
+      "last_analysis_stats": {
+        "malicious": 0,
+        "suspicious": 0,
+        "undetected": 38,
+        "harmless": 54,
+        "timeout": 0
+      },
+      "reputation": 567,
+      "country": "US",
+      "as_owner": "Google LLC"
+    }
+  }
+}
