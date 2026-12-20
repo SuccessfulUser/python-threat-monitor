@@ -49,19 +49,24 @@ def sev_badge(sev):
     return f'<span class="badge {cls}">{int(sev)}</span>'
 
 
+LEVEL_CLS = {"критический": "crit", "высокий": "red", "средний": "amber", "низкий": "green"}
+ACTION_TEXT = {"block": "блокировка + уведомление", "notify": "уведомление",
+               "warn": "предупреждение", "log": "запись в журнал"}
+
+
 def threats_rows(threats):
     rows = []
     for t in threats:
-        if t["action"] == "block":
-            act = '<span class="badge red">заблокирован</span>'
-        else:
-            act = '<span class="badge amber">внимание</span>'
+        cls = LEVEL_CLS[t["risk_level"]]
+        risk = f"""<div class="risk"><b>{t['risk_score']}</b>
+          <div class="bar"><div class="{cls}" style="width:{t['risk_score']}%"></div></div></div>
+          <span class="badge {cls}">{t['risk_level']}</span>"""
         vt = "—" if t["vt_malicious"] is None else t["vt_malicious"]
         reasons = "<br>".join(html.escape(r) for r in t["reason"].split("; "))
         rows.append(f"""<tr>
-          <td class="mono">{t['ip']}</td><td>{t['type']}</td><td class="num">{t['alerts']}</td>
-          <td>{sev_badge(t['severity'])}</td><td class="num">{vt}</td>
-          <td class="small">{reasons}</td><td>{act}</td></tr>""")
+          <td class="mono">{t['ip']}</td><td>{risk}</td><td>{t['type']}<div class="small">{t['sources']}</div></td>
+          <td class="num">{t['alerts']}</td><td>{sev_badge(t['severity'])}</td><td class="num">{vt}</td>
+          <td class="small">{reasons}</td><td class="small">{ACTION_TEXT[t['action']]}</td></tr>""")
     return "\n".join(rows)
 
 
@@ -145,6 +150,14 @@ PAGE = Template("""<!DOCTYPE html>
   .badge.gray { background: #f3f4f6; color: #6b7280; }
   .bar { position: relative; background: #f3f4f6; border-radius: 4px; height: 10px; min-width: 90px; }
   .bar div { height: 100%; border-radius: 4px; }
+  .badge.green { background: #dcfce7; color: #166534; }
+  .badge.crit { background: #7f1d1d; color: #fff; }
+  .bar .crit { background: #7f1d1d; } .bar .red { background: #dc2626; }
+  .bar .amber { background: #f59e0b; } .bar .green { background: #16a34a; }
+  .risk { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .risk b { font-size: 16px; min-width: 24px; }
+  .risk .bar { min-width: 60px; flex: 1; }
+  .card .levels { font-size: 12px; color: #6b7280; margin-top: 4px; }
   .bar i { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #111827; }
   .hbar { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 10px; margin: 9px 0; font-size: 14px; }
   .note { color: #6b7280; font-size: 12.5px; margin-top: 8px; }
@@ -163,14 +176,15 @@ PAGE = Template("""<!DOCTYPE html>
     <div class="card"><div class="v">$events</div><div class="l">событий в логе</div></div>
     <div class="card"><div class="v">$alerts</div><div class="l">алертов IDS</div></div>
     <div class="card"><div class="v">$checked</div><div class="l">IP проверено в VirusTotal</div></div>
-    <div class="card amber"><div class="v">$threats_n</div><div class="l">угроз найдено</div></div>
+    <div class="card amber"><div class="v">$threats_n</div><div class="l">угроз найдено</div>
+      <div class="levels">$levels_line</div></div>
     <div class="card red"><div class="v">$blocked</div><div class="l">IP заблокировано (имитация)</div></div>
   </div>
 
   <section>
     <h2>Угрозы и реагирование</h2>
     <table>
-      <tr><th>IP</th><th>Тип</th><th class="num">Алерты</th><th>Критичность</th><th class="num">VT</th><th>Причина</th><th>Действие</th></tr>
+      <tr><th>IP</th><th>Риск</th><th>Тип / источники</th><th class="num">Алерты</th><th>Критичность</th><th class="num">VT</th><th>Причина</th><th>Реакция</th></tr>
       $threat_rows
     </table>
   </section>
@@ -200,6 +214,9 @@ PAGE = Template("""<!DOCTYPE html>
     <div class="note">Критичность по шкале Suricata (severity): 1 — высокая, 2 — средняя, 3 — низкая.</div>
   </section>
 
+  <section><h2>Угрозы по уровням риска</h2><img src="$img_risk" alt="risk levels">
+    <div class="note">Риск = 100 × (0.4 × VT + 0.3 × опасность атаки + 0.3 × частота), каждый фактор от 0 до 1.
+      Уровни: 0–24 низкий, 25–49 средний, 50–74 высокий, 75–100 критический.</div></section>
   <section><h2>Топ-5 IP по событиям</h2><img src="$img_top" alt="top ips"></section>
   <section><h2>Активность по времени</h2><img src="$img_time" alt="timeline"></section>
 </main>
@@ -224,6 +241,10 @@ def build(df, alerts, dns, threats, vt, dns_limit=50):
         alerts=int(alerts["count"].sum()),
         checked=len(vt),
         threats_n=len(threats),
+        levels_line=" · ".join(f"{short} {sum(t['risk_level'] == lvl for t in threats)}"
+                               for lvl, short in [("критический", "крит."), ("высокий", "выс."),
+                                                  ("средний", "сред."), ("низкий", "низк.")]),
+        img_risk=img64(OUT + "/risk_levels.png"),
         blocked=sum(t["action"] == "block" for t in threats),
         vt_mode=vt_mode, vt_cls=vt_cls,
         threat_rows=threats_rows(threats),

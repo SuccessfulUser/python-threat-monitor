@@ -1,5 +1,6 @@
-2026-12-20 16:56:51 BLOCK 103.75.201.4 внешняя атака: 4 алертов IDS: ET POLICY RDP connection attempt from external network; VirusTotal: 14 детектов
-2026-12-20 16:56:51 BLOCK 185.220.101.45 внешняя атака: 28 алертов IDS: ET SCAN Potential SSH Scan, ET SCAN Nmap Scripting Engine User-Agent Detected; критичность 1 (высокая); много алертов; VirusTotal: 14 детектов
-2026-12-20 16:56:51 BLOCK 194.26.29.113 внешняя атака: 18 алертов IDS: ET SCAN Suspicious inbound to mySQL port 3306; много алертов; VirusTotal: 8 детектов
-2026-12-20 16:56:51 BLOCK 45.155.205.233 внешняя атака: 15 алертов IDS: ET EXPLOIT Apache log4j RCE Attempt (CVE-2021-44228); критичность 1 (высокая); много алертов; VirusTotal: 16 детектов
-2026-12-20 16:56:51 ALERT 192.168.1.42 подозрительный DNS: 152 запросов, 145 разных доменов
+2026-12-20 17:14:10 [КРИТИЧЕСКИЙ 97] BLOCK 185.220.101.45 внешняя атака: 28 алертов IDS: ET SCAN Potential SSH Scan, ET SCAN Nmap Scripting Engine User-Agent Detected; критичность 1 (высокая); много алертов; VirusTotal: 14 детектов
+2026-12-20 17:14:10 [КРИТИЧЕСКИЙ 92] BLOCK 45.155.205.233 внешняя атака: 15 алертов IDS: ET EXPLOIT Apache log4j RCE Attempt (CVE-2021-44228); критичность 1 (высокая); много алертов; VirusTotal: 16 детектов
+2026-12-20 17:14:10 [ВЫСОКИЙ 68] NOTIFY 194.26.29.113 внешняя атака: 18 алертов IDS: ET SCAN Suspicious inbound to mySQL port 3306; много алертов; VirusTotal: 8 детектов
+2026-12-20 17:14:10 [ВЫСОКИЙ 59] NOTIFY 192.168.1.42 подозрительный DNS: 152 запросов, 145 разных доменов
+2026-12-20 17:14:10 [ВЫСОКИЙ 53] NOTIFY 103.75.201.4 внешняя атака: 4 алертов IDS: ET POLICY RDP connection attempt from external network; VirusTotal: 14 детектов
+2026-12-20 17:14:10 [НИЗКИЙ 5] LOG 140.82.121.4 плохая репутация: VirusTotal: 2 детектов

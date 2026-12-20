@@ -50,6 +50,11 @@ def send(chat, text, buttons=False):
     tg("sendMessage", **params)
 
 
+LEVEL_ICON = {"критический": "🟥", "высокий": "🔴", "средний": "🟡", "низкий": "🟢"}
+ACTION_TEXT = {"block": "заблокирован + уведомление", "notify": "уведомление",
+               "warn": "предупреждение", "log": "записан в журнал"}
+
+
 def summary_text(events, alerts, threats, vt):
     blocked = [t for t in threats if t["action"] == "block"]
     src = {r["source"] for r in vt.values()}
@@ -60,11 +65,15 @@ def summary_text(events, alerts, threats, vt):
              f"🚨 Алертов IDS: <b>{alerts}</b>",
              f"🔎 Проверено в VirusTotal: <b>{len(vt)}</b> ({vt_mode})",
              f"⚠️ Найдено угроз: <b>{len(threats)}</b>",
+             "      " + " · ".join(f"{LEVEL_ICON[lvl]} {sum(t.get('risk_level') == lvl for t in threats)}"
+                                    for lvl in LEVEL_ICON),
              f"⛔ Заблокировано (имитация): <b>{len(blocked)}</b>", ""]
 
     for t in threats:
-        icon = "⛔" if t["action"] == "block" else "⚠️"
+        icon = LEVEL_ICON.get(t.get("risk_level"), "⚠️")
         lines.append(f"{icon} <code>{t['ip']}</code> — {t['type']}")
+        if "risk_score" in t:
+            lines.append(f"      риск <b>{t['risk_score']}</b> ({t['risk_level']})")
         details = []
         if t["alerts"]:
             details.append(f"алертов: {t['alerts']}")
@@ -75,16 +84,19 @@ def summary_text(events, alerts, threats, vt):
         if not details:  # для dns угрозы
             details.append(html.escape(t["reason"]))
         lines.append("      " + ", ".join(details))
-        lines.append("      ➜ " + ("заблокирован" if t["action"] == "block" else "требует внимания"))
+        lines.append("      ➜ " + ACTION_TEXT.get(t["action"], "требует внимания"))
     return "\n".join(lines)
 
 
 def send_files(chat):
-    # оба графика одним альбомом + html отчет файлом
-    with open(monitor.OUT + "/top_ips.png", "rb") as f1, open(monitor.OUT + "/timeline.png", "rb") as f2:
-        media = [{"type": "photo", "media": "attach://top", "caption": "Топ-5 IP и активность по времени"},
+    # графики одним альбомом + html отчет файлом
+    with open(monitor.OUT + "/risk_levels.png", "rb") as f0, \
+            open(monitor.OUT + "/top_ips.png", "rb") as f1, open(monitor.OUT + "/timeline.png", "rb") as f2:
+        media = [{"type": "photo", "media": "attach://risk",
+                  "caption": "Уровни риска, топ-5 IP и активность по времени"},
+                 {"type": "photo", "media": "attach://top"},
                  {"type": "photo", "media": "attach://time"}]
-        tg("sendMediaGroup", files={"top": f1, "time": f2}, chat_id=chat, media=json.dumps(media))
+        tg("sendMediaGroup", files={"risk": f0, "top": f1, "time": f2}, chat_id=chat, media=json.dumps(media))
     with open(monitor.OUT + "/report.html", "rb") as f:
         tg("sendDocument", files={"document": f}, chat_id=chat,
            caption="📊 Полный отчет — открой файл в браузере", reply_markup=KEYBOARD)

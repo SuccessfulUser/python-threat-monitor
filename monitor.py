@@ -22,7 +22,6 @@ VT_CACHE = "data/vt_cache.json"
 OUT = "output"
 
 # пороги
-VT_BAD = 3          # сколько антивирусов в VT должны ругаться на IP
 DNS_LIMIT = 50      # dns запросов от одного хоста
 ALERTS_LIMIT = 10   # алертов от одного ip
 
@@ -139,15 +138,43 @@ def get_dns(df):
     return stat.sort_values("queries", ascending=False)
 
 
+def risk_score(vt_mal, attack, events, limit):
+    # оценка риска 0..100, три фактора:
+    #   VT     (вес 0.4) - сколько антивирусов считают ip вредоносным, 15 и больше = максимум
+    #   атака  (вес 0.3) - насколько опасны события (критичность алерта или доля уникальных доменов для dns), 0..1
+    #   частота (вес 0.3) - сколько событий от источника, двойной порог = максимум
+    vt_part = min(vt_mal / 15, 1)
+    freq_part = min(events / (2 * limit), 1)
+    return round(100 * (0.4 * vt_part + 0.3 * attack + 0.3 * freq_part))
+
+
+def risk_level(score):
+    if score >= 75:
+        return "критический"
+    if score >= 50:
+        return "высокий"
+    if score >= 25:
+        return "средний"
+    return "низкий"
+
+
+# что делаем при каждом уровне
+ACTIONS = {"критический": "block", "высокий": "notify", "средний": "warn", "низкий": "log"}
+SEV_WEIGHT = {1: 1.0, 2: 0.66, 3: 0.33}   # severity suricata -> 0..1
+
+
 def find_threats(alerts, dns, vt):
     threats = []
 
-    # внешние ip: алерты ids + репутация из VT
-    bad_vt = [ip for ip in vt if vt[ip]["malicious"] >= VT_BAD]
-    for ip in sorted(set(alerts.index) | set(bad_vt)):
+    # сопоставление: ip из логов suricata ищем в результатах VirusTotal
+    # кандидаты - все ip с алертами ids и все ip, на которые есть хоть один детект в VT
+    candidates = set(alerts.index) | {ip for ip in vt if vt[ip]["malicious"] > 0}
+    for ip in candidates:
         why = []
+        sources = []
         cnt, sev = 0, None
         if ip in alerts.index:
+            sources.append("suricata")
             cnt = int(alerts.loc[ip, "count"])
             sev = int(alerts.loc[ip, "severity"])
             why.append(f"{cnt} алертов IDS: " + ", ".join(alerts.loc[ip, "signatures"]))
@@ -156,21 +183,32 @@ def find_threats(alerts, dns, vt):
             if cnt >= ALERTS_LIMIT:
                 why.append("много алертов")
         mal = vt.get(ip, {}).get("malicious", 0)
-        if mal >= VT_BAD:
-            why.append(f"VirusTotal: {mal} детектов")
+        if ip in vt:
+            sources.append("virustotal")
+            if mal > 0:
+                why.append(f"VirusTotal: {mal} детектов")
 
-        # блокируем если VT считает ip плохим или атака серьезная
-        action = "block" if (mal >= VT_BAD or sev == 1) else "alert"
-        threats.append({"ip": ip, "type": "внешняя атака", "alerts": cnt, "severity": sev,
-                        "vt_malicious": mal, "reason": "; ".join(why), "action": action})
+        score = risk_score(mal, SEV_WEIGHT.get(sev, 0), cnt, ALERTS_LIMIT)
+        level = risk_level(score)
+        threats.append({"ip": ip, "type": "внешняя атака" if cnt else "плохая репутация",
+                        "alerts": cnt, "severity": sev, "vt_malicious": mal,
+                        "risk_score": score, "risk_level": level, "sources": "+".join(sources),
+                        "reason": "; ".join(why), "action": ACTIONS[level]})
 
     # внутренние хосты которые долбят dns (похоже на dga / туннель)
+    # VT для внутренних адресов не применим, вместо критичности - доля уникальных доменов
     for host, row in dns.iterrows():
         if row["queries"] >= DNS_LIMIT:
+            unique = row["domains"] / row["queries"]
+            score = risk_score(0, unique, row["queries"], DNS_LIMIT)
+            level = risk_level(score)
             threats.append({"ip": host, "type": "подозрительный DNS", "alerts": 0, "severity": None,
-                            "vt_malicious": None,
+                            "vt_malicious": None, "risk_score": score, "risk_level": level,
+                            "sources": "suricata",
                             "reason": f"{row['queries']} запросов, {row['domains']} разных доменов",
-                            "action": "alert"})
+                            "action": ACTIONS[level]})
+
+    threats.sort(key=lambda t: -t["risk_score"])
     return threats
 
 
@@ -209,22 +247,39 @@ def telegram(text):
 
 
 def react(threats, notify=True):
+    # реакция зависит от уровня риска:
+    #   критический - блокировка (имитация) + уведомление
+    #   высокий     - только уведомление
+    #   средний     - предупреждение в консоли
+    #   низкий      - только запись в журнал
+    # в журнал пишется всё
     print(f"\nНайдено угроз: {len(threats)}\n")
+    to_notify = []
+    low = 0
     for t in threats:
-        if t["action"] == "block":
-            print(f"[БЛОК] {t['ip']} ({t['type']})")
-        else:
-            print(f"[ВНИМАНИЕ] {t['ip']} ({t['type']})")
+        tag = f"{t['risk_level'].upper()} {t['risk_score']}"
+        log_incident(f"[{tag}] {t['action'].upper()} {t['ip']} {t['type']}: {t['reason']}")
+        if t["action"] == "log":
+            low += 1
+            continue
+
+        print(f"[{tag}] {t['ip']} ({t['type']})")
         print("   " + t["reason"])
-        log_incident(f"{t['action'].upper()} {t['ip']} {t['type']}: {t['reason']}")
         if t["action"] == "block":
             block(t["ip"])
+        if t["action"] in ("block", "notify"):
+            to_notify.append(t)
+            print("   -> уведомление")
+    if low:
+        print(f"Угроз с низким риском: {low}, только записаны в журнал")
 
-    blocked = [t["ip"] for t in threats if t["action"] == "block"]
-    msg = f"Найдено угроз: {len(threats)}\nЗаблокированы: {', '.join(blocked)}"
     print()
-    if notify:  # из бота не шлем, он сам отправит подробный отчет
-        telegram(msg)
+    if notify and to_notify:  # из бота не шлем, он сам отправит подробный отчет
+        lines = [f"Threat Monitor: угроз с высоким и критическим риском - {len(to_notify)}"]
+        for t in to_notify:
+            act = "заблокирован" if t["action"] == "block" else "проверить"
+            lines.append(f"{t['ip']} - {t['risk_level']} ({t['risk_score']}), {act}")
+        telegram("\n".join(lines))
 
 
 # ===== 4. отчет и график =====
@@ -236,6 +291,7 @@ def save_report(df, threats, vt):
         "checked_in_vt": len(vt),
         "threats_count": len(threats),
         "blocked": len([t for t in threats if t["action"] == "block"]),
+        "risk_levels": {lvl: len([t for t in threats if t["risk_level"] == lvl]) for lvl in ACTIONS},
         "threats": threats,
         "virustotal": vt,
     }
@@ -271,6 +327,26 @@ def make_chart(df, threats):
     print("График сохранен: output/top_ips.png")
 
 
+LEVEL_COLORS = {"критический": "#7f1d1d", "высокий": "#dc2626", "средний": "#f59e0b", "низкий": "#16a34a"}
+
+
+def make_risk_chart(threats):
+    # сколько угроз на каждом уровне риска (порядок от низкого к критическому)
+    levels = ["низкий", "средний", "высокий", "критический"]
+    counts = [len([t for t in threats if t["risk_level"] == lvl]) for lvl in levels]
+
+    plt.figure(figsize=(12, 5))
+    bars = plt.bar(levels, counts, color=[LEVEL_COLORS[l] for l in levels])
+    plt.bar_label(bars)
+    plt.title("Распределение угроз по уровням риска")
+    plt.ylabel("угроз")
+    plt.yticks(range(0, max(counts) + 2))
+    plt.tight_layout()
+    plt.savefig(OUT + "/risk_levels.png", dpi=130)
+    plt.close()
+    print("График сохранен: output/risk_levels.png")
+
+
 def run(notify=True):
     # весь анализ целиком, вызывается из main() и из бота (bot.py)
     read_env()
@@ -297,6 +373,7 @@ def run(notify=True):
     print("\n--- Отчет ---")
     save_report(df, threats, vt)
     make_chart(df, threats)
+    make_risk_chart(threats)
 
     # красивый отчет в браузере (dashboard.py)
     page = dashboard.build(df, alerts, dns, threats, vt, DNS_LIMIT)
